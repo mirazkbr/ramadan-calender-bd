@@ -12,10 +12,11 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve clean line numbers for crash debugging without exposing local paths
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep reminder & boot BroadcastReceivers instantiated by Android OS
+-keep class com.example.core.reminder.RamadanReminderReceiver { <init>(); }
+-keep class com.example.core.reminder.BootRescheduleReceiver { <init>(); }
+

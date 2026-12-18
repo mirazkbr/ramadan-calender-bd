@@ -19,15 +19,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material.icons.outlined.WbTwilight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,12 +49,12 @@ import com.example.core.data.DuaRegistry
 import com.example.core.data.RamadanTimeFormatter
 import com.example.core.solar.HeroCountdownMode
 import com.example.ui.RamadanUiState
-import com.example.ui.components.DistrictSelectorChip
-import com.example.ui.components.HighlightTimeTile
 import com.example.ui.components.MinimalCard
 import com.example.ui.components.PillBadge
-import com.example.ui.components.PrayerRow
+import com.example.ui.components.PrayerScheduleCard
+import com.example.ui.components.ScreenHeaderBar
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.SehriIftarTilePair
 import com.example.ui.components.bilingualLabel
 import com.example.ui.style.AppStyles
 import com.example.ui.style.AppStyles.tabular
@@ -103,31 +97,14 @@ fun TodayScreen(
         ) {
             // Top bar: Minimal brand mark + District Chip
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (lang == DisplayLanguage.BENGALI) AppVersionRegistry.APP_NAME_BN
-                            else AppVersionRegistry.APP_NAME,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "1448 AH · BST (UTC+6)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    DistrictSelectorChip(
-                        district = district,
-                        language = lang,
-                        onClick = onOpenDistrictPicker
-                    )
-                }
+                ScreenHeaderBar(
+                    title = if (lang == DisplayLanguage.BENGALI) AppVersionRegistry.APP_NAME_BN
+                    else AppVersionRegistry.APP_NAME,
+                    subtitle = "1448 AH · BST (UTC+6)",
+                    district = district,
+                    language = lang,
+                    onOpenDistrictPicker = onOpenDistrictPicker
+                )
             }
 
             // Serene Hero Countdown Card with subtle generated crescent/arch banner
@@ -277,41 +254,17 @@ fun TodayScreen(
 
             // Sehri & Iftar summary tiles (single active countdown lives in the Hero card above)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    HighlightTimeTile(
-                        label = bilingualLabel(lang, "Sehri Ends", "সাহরী শেষ"),
-                        subLabel = if (hero.isCurrentlyRamadan) "Day ${activeDay.ramadanNumber} · ${activeDay.dateShortEn}" else "Today · ${district.nameEn}",
-                        timeText = RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.sehriEndMin, useBnDigits),
-                        countdownText = null,
-                        isHighlighted = hero.mode == HeroCountdownMode.UNTIL_SEHRI_END ||
-                            (hero.mode == HeroCountdownMode.PRE_RAMADAN && hero.isSehriNext),
-                        activeBadgeText = if (useBnDigits) "পরবর্তী" else "NEXT",
-                        icon = Icons.Outlined.NightsStay,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("sehri_time_card")
-                    )
-                    HighlightTimeTile(
-                        label = bilingualLabel(lang, "Iftar", "ইফতার"),
-                        subLabel = "Maghrib · ${district.nameEn}",
-                        timeText = RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.iftarMin, useBnDigits),
-                        countdownText = null,
-                        isHighlighted = hero.mode == HeroCountdownMode.UNTIL_IFTAR ||
-                            (hero.mode == HeroCountdownMode.PRE_RAMADAN && !hero.isSehriNext),
-                        activeBadgeText = if (useBnDigits) "পরবর্তী" else "NEXT",
-                        icon = Icons.Outlined.WbTwilight,
-                        accentColor = MaterialTheme.colorScheme.secondary,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("iftar_time_card")
-                    )
-                }
+                SehriIftarTilePair(
+                    times = hero.displayTimes,
+                    language = lang,
+                    useBnDigits = useBnDigits,
+                    sehriSubLabel = if (hero.isCurrentlyRamadan) "Day ${activeDay.ramadanNumber} · ${activeDay.dateShortEn}" else "Today · ${district.nameEn}",
+                    iftarSubLabel = "Maghrib · ${district.nameEn}",
+                    highlightSehri = hero.mode == HeroCountdownMode.UNTIL_SEHRI_END ||
+                        (hero.mode == HeroCountdownMode.PRE_RAMADAN && hero.isSehriNext),
+                    highlightIftar = hero.mode == HeroCountdownMode.UNTIL_IFTAR ||
+                        (hero.mode == HeroCountdownMode.PRE_RAMADAN && !hero.isSehriNext)
+                )
             }
 
             // Subtle Fasting Progress Strip
@@ -398,27 +351,17 @@ fun TodayScreen(
                             }
                         }
                     )
-                    MinimalCard {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            PrayerRow(
-                                nameEn = if (uiState.prefs.calculationStandard.fajrAzanBufferMin > 0) "Fajr Azan (+${uiState.prefs.calculationStandard.fajrAzanBufferMin}m)" else "Fajr",
-                                nameBn = "ফজরের আজান",
-                                timeText = RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.fajrMin, useBnDigits),
-                                language = lang,
-                                icon = Icons.Outlined.NightsStay
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            PrayerRow("Sunrise", "সূর্যোদয়", RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.sunriseMin, useBnDigits), lang, Icons.Outlined.WbSunny)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            PrayerRow("Dhuhr", "যোহর", RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.dhuhrMin, useBnDigits), lang, Icons.Outlined.LightMode)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            PrayerRow("Asr", "আসর", RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.asrMin, useBnDigits), lang, Icons.Outlined.WbSunny)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            PrayerRow("Maghrib / Iftar", "মাগরিব / ইফতার", RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.maghribMin, useBnDigits), lang, Icons.Outlined.WbTwilight, isHighlighted = true)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            PrayerRow("Isha", "এশা", RamadanTimeFormatter.formatMinutes12h(hero.displayTimes.ishaMin, useBnDigits), lang, Icons.Outlined.Bedtime)
-                        }
-                    }
+                    PrayerScheduleCard(
+                        times = hero.displayTimes,
+                        language = lang,
+                        useBnDigits = useBnDigits,
+                        fajrLabelEn = if (uiState.prefs.calculationStandard.fajrAzanBufferMin > 0) {
+                            "Fajr Azan (+${uiState.prefs.calculationStandard.fajrAzanBufferMin}m)"
+                        } else {
+                            "Fajr"
+                        },
+                        includeTahajjud = false
+                    )
                 }
             }
 

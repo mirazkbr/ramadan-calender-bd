@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,14 +29,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -174,19 +176,26 @@ fun DuaScreen(
             ) { page ->
                 when (tabs[page]) {
                     DuaScreenMode.TASBIH -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = AppStyles.ScreenHorizontalPadding,
-                                    end = AppStyles.ScreenHorizontalPadding,
-                                    bottom = 24.dp
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            // Top display zone
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val isCompactHeight = maxHeight < 440.dp
+                            val ringSize = if (isCompactHeight) 118.dp else 144.dp
+                            val buttonSize = if (isCompactHeight) 100.dp else 124.dp
+                            val minViewportHeight = maxHeight
                             Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .heightIn(min = minViewportHeight)
+                                    .padding(
+                                        start = AppStyles.ScreenHorizontalPadding,
+                                        end = AppStyles.ScreenHorizontalPadding,
+                                        bottom = 24.dp
+                                    ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                // Top display zone
+                                Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -266,11 +275,12 @@ fun DuaScreen(
                             // Lower-center compact circular button with progress ring (prevents accidental edge touches)
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(top = 16.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(144.dp)
+                                        .size(ringSize)
                                         .scale(pulseScale),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -284,7 +294,7 @@ fun DuaScreen(
                                     )
                                     Surface(
                                         modifier = Modifier
-                                            .size(124.dp)
+                                            .size(buttonSize)
                                             .clip(CircleShape)
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -337,6 +347,7 @@ fun DuaScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
                         }
                     }
 

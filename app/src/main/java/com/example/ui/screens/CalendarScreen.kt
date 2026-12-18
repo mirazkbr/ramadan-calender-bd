@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,9 +47,9 @@ import com.example.core.data.DisplayLanguage
 import com.example.core.data.RamadanDay
 import com.example.core.data.RamadanTimeFormatter
 import com.example.ui.RamadanUiState
-import com.example.ui.components.DistrictSelectorChip
 import com.example.ui.components.MinimalCard
 import com.example.ui.components.PillBadge
+import com.example.ui.components.ScreenHeaderBar
 import com.example.ui.components.bilingualLabel
 import com.example.ui.style.AppStyles
 import com.example.ui.style.AppStyles.tabular
@@ -95,30 +94,13 @@ fun CalendarScreen(
             )
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = bilingualLabel(lang, "Calendar 2027", "রমজান ক্যালেন্ডার"),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "${uiState.selectedDistrict.nameEn} · ${uiState.prefs.calculationStandard.shortLabelEn} · ${uiState.selectedDistrict.offsetLabelEn}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    DistrictSelectorChip(
-                        district = uiState.selectedDistrict,
-                        language = lang,
-                        onClick = onOpenDistrictPicker
-                    )
-                }
+                ScreenHeaderBar(
+                    title = bilingualLabel(lang, "Calendar 2027", "রমজান ক্যালেন্ডার"),
+                    subtitle = "${uiState.selectedDistrict.nameEn} · ${uiState.prefs.calculationStandard.shortLabelEn} · ${uiState.selectedDistrict.offsetLabelEn}",
+                    district = uiState.selectedDistrict,
+                    language = lang,
+                    onOpenDistrictPicker = onOpenDistrictPicker
+                )
                 Spacer(modifier = Modifier.height(12.dp))
             }
 

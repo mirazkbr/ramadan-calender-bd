@@ -28,13 +28,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +48,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,12 +70,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.core.data.RamadanDay
 import com.example.core.reminder.ReminderScheduler
+import com.example.ui.components.DayDetailContent
 import com.example.ui.components.DayDetailSheet
 import com.example.ui.components.DistrictPickerSheet
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.DuaScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TodayScreen
+import com.example.ui.style.AppStyles
 import com.example.ui.theme.Ramadan2027Theme
 
 enum class AppDestination(
@@ -83,7 +88,7 @@ enum class AppDestination(
 ) {
     TODAY("today", R.string.nav_today, Icons.Filled.WbTwilight, Icons.Outlined.WbTwilight),
     CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    DUAS("duas", R.string.nav_duas, Icons.Filled.MenuBook, Icons.Outlined.MenuBook),
+    DUAS("duas", R.string.nav_duas, Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
     SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
@@ -120,6 +125,7 @@ fun RamadanApp(
     Ramadan2027Theme(themeMode = uiState.prefs.themeMode) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 600.dp
+            val useSplitCalendarPane = maxWidth >= 840.dp
 
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -143,7 +149,9 @@ fun RamadanApp(
                     if (useRail) {
                         NavigationRail(
                             containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxHeight()
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .windowInsetsPadding(WindowInsets.navigationBars)
                         ) {
                             AppDestination.entries.forEach { dest ->
                                 val selected = dest == currentTab
@@ -166,6 +174,7 @@ fun RamadanApp(
                                 )
                             }
                         }
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -183,13 +192,51 @@ fun RamadanApp(
                                     onToggleFastCompleted = viewModel::toggleFastCompleted
                                 )
 
-                                AppDestination.CALENDAR -> CalendarScreen(
-                                    uiState = uiState,
-                                    onOpenDistrictPicker = { showDistrictSheet = true },
-                                    onAshraFilterChange = viewModel::setAshraFilter,
-                                    onDayClick = { selectedDayForDetail = it },
-                                    onToggleFastCompleted = viewModel::toggleFastCompleted
-                                )
+                                AppDestination.CALENDAR -> if (useSplitCalendarPane) {
+                                    val paneDay = selectedDayForDetail
+                                        ?: uiState.hero?.activeDay
+                                        ?: uiState.schedule.firstOrNull()
+                                    Row(modifier = Modifier.fillMaxSize()) {
+                                        CalendarScreen(
+                                            uiState = uiState,
+                                            onOpenDistrictPicker = { showDistrictSheet = true },
+                                            onAshraFilterChange = viewModel::setAshraFilter,
+                                            onDayClick = { selectedDayForDetail = it },
+                                            onToggleFastCompleted = viewModel::toggleFastCompleted,
+                                            modifier = Modifier.weight(1.1f)
+                                        )
+                                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        if (paneDay != null) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(0.9f)
+                                                    .fillMaxHeight()
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(
+                                                        horizontal = AppStyles.ScreenHorizontalPadding,
+                                                        vertical = 20.dp
+                                                    )
+                                            ) {
+                                                DayDetailContent(
+                                                    day = paneDay,
+                                                    district = uiState.selectedDistrict,
+                                                    language = uiState.prefs.language,
+                                                    isCompleted = uiState.prefs.completedFastDays.contains(paneDay.ramadanNumber),
+                                                    onToggleCompleted = { viewModel.toggleFastCompleted(paneDay.ramadanNumber) },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    CalendarScreen(
+                                        uiState = uiState,
+                                        onOpenDistrictPicker = { showDistrictSheet = true },
+                                        onAshraFilterChange = viewModel::setAshraFilter,
+                                        onDayClick = { selectedDayForDetail = it },
+                                        onToggleFastCompleted = viewModel::toggleFastCompleted
+                                    )
+                                }
 
                                 AppDestination.DUAS -> DuaScreen(
                                     uiState = uiState,
@@ -229,15 +276,17 @@ fun RamadanApp(
                 )
             }
 
-            selectedDayForDetail?.let { detailDay ->
-                DayDetailSheet(
-                    day = detailDay,
-                    district = uiState.selectedDistrict,
-                    language = uiState.prefs.language,
-                    isCompleted = uiState.prefs.completedFastDays.contains(detailDay.ramadanNumber),
-                    onToggleCompleted = { viewModel.toggleFastCompleted(detailDay.ramadanNumber) },
-                    onDismiss = { selectedDayForDetail = null }
-                )
+            if (!useSplitCalendarPane) {
+                selectedDayForDetail?.let { detailDay ->
+                    DayDetailSheet(
+                        day = detailDay,
+                        district = uiState.selectedDistrict,
+                        language = uiState.prefs.language,
+                        isCompleted = uiState.prefs.completedFastDays.contains(detailDay.ramadanNumber),
+                        onToggleCompleted = { viewModel.toggleFastCompleted(detailDay.ramadanNumber) },
+                        onDismiss = { selectedDayForDetail = null }
+                    )
+                }
             }
         }
     }

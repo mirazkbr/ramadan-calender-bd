@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.data.BdDistrict
 import com.example.core.data.DisplayLanguage
+import com.example.core.data.RamadanTimeFormatter
+import com.example.core.solar.DailySolarTimes
 import com.example.ui.style.AppStyles
 import com.example.ui.style.AppStyles.tabular
 
@@ -328,4 +337,153 @@ fun bilingualLabel(language: DisplayLanguage, en: String, bn: String): String = 
     DisplayLanguage.ENGLISH -> en
     DisplayLanguage.BENGALI -> bn
     DisplayLanguage.BILINGUAL -> "$en · $bn"
+}
+
+@Composable
+fun ScreenHeaderBar(
+    title: String,
+    subtitle: String,
+    district: BdDistrict,
+    language: DisplayLanguage,
+    onOpenDistrictPicker: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        DistrictSelectorChip(
+            district = district,
+            language = language,
+            onClick = onOpenDistrictPicker
+        )
+    }
+}
+
+@Composable
+fun SehriIftarTilePair(
+    times: DailySolarTimes,
+    language: DisplayLanguage,
+    useBnDigits: Boolean,
+    sehriSubLabel: String,
+    iftarSubLabel: String,
+    highlightSehri: Boolean = false,
+    highlightIftar: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val activeBadge = if (useBnDigits) "পরবর্তী" else "NEXT"
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val stackVertically = maxWidth < 300.dp
+        if (stackVertically) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HighlightTimeTile(
+                    label = bilingualLabel(language, "Sehri Ends", "সাহরী শেষ"),
+                    subLabel = sehriSubLabel,
+                    timeText = RamadanTimeFormatter.formatMinutes12h(times.sehriEndMin, useBnDigits),
+                    icon = Icons.Outlined.NightsStay,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    isHighlighted = highlightSehri,
+                    activeBadgeText = if (highlightSehri) activeBadge else null,
+                    modifier = Modifier.fillMaxWidth().testTag("sehri_time_card")
+                )
+                HighlightTimeTile(
+                    label = bilingualLabel(language, "Iftar", "ইফতার"),
+                    subLabel = iftarSubLabel,
+                    timeText = RamadanTimeFormatter.formatMinutes12h(times.iftarMin, useBnDigits),
+                    icon = Icons.Outlined.WbTwilight,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    isHighlighted = highlightIftar,
+                    activeBadgeText = if (highlightIftar) activeBadge else null,
+                    modifier = Modifier.fillMaxWidth().testTag("iftar_time_card")
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HighlightTimeTile(
+                    label = bilingualLabel(language, "Sehri Ends", "সাহরী শেষ"),
+                    subLabel = sehriSubLabel,
+                    timeText = RamadanTimeFormatter.formatMinutes12h(times.sehriEndMin, useBnDigits),
+                    icon = Icons.Outlined.NightsStay,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    isHighlighted = highlightSehri,
+                    activeBadgeText = if (highlightSehri) activeBadge else null,
+                    modifier = Modifier.weight(1f).testTag("sehri_time_card")
+                )
+                HighlightTimeTile(
+                    label = bilingualLabel(language, "Iftar", "ইফতার"),
+                    subLabel = iftarSubLabel,
+                    timeText = RamadanTimeFormatter.formatMinutes12h(times.iftarMin, useBnDigits),
+                    icon = Icons.Outlined.WbTwilight,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    isHighlighted = highlightIftar,
+                    activeBadgeText = if (highlightIftar) activeBadge else null,
+                    modifier = Modifier.weight(1f).testTag("iftar_time_card")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PrayerScheduleCard(
+    times: DailySolarTimes,
+    language: DisplayLanguage,
+    useBnDigits: Boolean,
+    fajrLabelEn: String,
+    includeTahajjud: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    MinimalCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            PrayerRow(
+                nameEn = fajrLabelEn,
+                nameBn = "ফজরের আজান",
+                timeText = RamadanTimeFormatter.formatMinutes12h(times.fajrMin, useBnDigits),
+                language = language,
+                icon = Icons.Outlined.NightsStay
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PrayerRow("Sunrise", "সূর্যোদয়", RamadanTimeFormatter.formatMinutes12h(times.sunriseMin, useBnDigits), language, Icons.Outlined.WbSunny)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PrayerRow("Dhuhr", "যোহর", RamadanTimeFormatter.formatMinutes12h(times.dhuhrMin, useBnDigits), language, Icons.Outlined.LightMode)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PrayerRow("Asr", "আসর", RamadanTimeFormatter.formatMinutes12h(times.asrMin, useBnDigits), language, Icons.Outlined.WbSunny)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PrayerRow("Maghrib / Iftar", "মাগরিব / ইফতার", RamadanTimeFormatter.formatMinutes12h(times.maghribMin, useBnDigits), language, Icons.Outlined.WbTwilight, isHighlighted = true)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PrayerRow("Isha", "এশা", RamadanTimeFormatter.formatMinutes12h(times.ishaMin, useBnDigits), language, Icons.Outlined.Bedtime)
+            if (includeTahajjud) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                PrayerRow("Tahajjud (Last 3rd)", "তাহাজ্জুদ", RamadanTimeFormatter.formatMinutes12h(times.tahajjudStartMin, useBnDigits), language, Icons.Outlined.NightsStay)
+            }
+        }
+    }
 }

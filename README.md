@@ -2,7 +2,7 @@
 
 An offline-first, minimal Android calendar for **Ramadan 2027 (1448 AH)** in Bangladesh, aligned with **Islamic Foundation Bangladesh** schedules across all **64 districts** (Noakhali default).
 
-- **Latest Version:** `1.5.2` (`versionCode 12`)
+- **Latest Version:** `1.6.0` (`versionCode 14`)
 - **Developer:** **mirazKBR**
 - **Region & Timezone:** Bangladesh (`BST · UTC+6`)
 - **Data Reference:** [Islamic Foundation Bangladesh](https://islamicfoundation.gov.bd) (`1448 AH / 2027`, expected start Tue, 9 Feb 2027 — subject to moon sighting)
