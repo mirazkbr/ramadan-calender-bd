@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Ramadan 2027</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_duas">Du\'as</string>
+    <string name="nav_settings">Settings</string>
+    <string name="notification_channel_sehri">Sehri Reminders</string>
+    <string name="notification_channel_iftar">Iftar Reminders</string>
+    <string name="notification_channel_sehri_desc">High-priority status bar and lock screen alerts before Sehri ends</string>
+    <string name="notification_channel_iftar_desc">High-priority status bar and lock screen alerts before Iftar time</string>
+    <string name="hero_banner_desc">Minimal twilight crescent moon and geometric Islamic arches</string>
+</resources>

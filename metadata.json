@@ -1,0 +1,6 @@
+{
+  "name": "Ramadan 2027",
+  "description": "Modern minimal Ramadan 2027 (1448 AH) calendar for Bangladesh with Noakhali as the primary default timezone, offline astronomical Sehri, Iftar & prayer timings for all 64 districts, authentic Du'as, fasting tracker, Tasbih counter, and reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

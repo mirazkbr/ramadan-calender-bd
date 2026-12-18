@@ -1,0 +1,162 @@
+name: Build & Auto Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: 'Optional extra release notes'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build, Test & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute unique version and git tag
+        id: version
+        run: |
+          set -euo pipefail
+          BASE_CODE="$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -n1 | grep -Eo '[0-9]+')"
+          BASE_NAME="$(grep -E '^[[:space:]]*versionName[[:space:]]*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          RUN_NUM="${{ github.run_number }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+
+          BUILD_CODE=$((BASE_CODE + RUN_NUM))
+          TAG="v${BASE_NAME}-b${RUN_NUM}"
+
+          # Guarantee tag uniqueness even on re-runs or repeated manual triggers
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            TAG="v${BASE_NAME}-b${RUN_NUM}-${SHORT_SHA}"
+          fi
+          BUILD_NAME="${TAG#v}"
+
+          # Sync version into app/build.gradle.kts for this CI build (reflected in BuildConfig & UI)
+          sed -i -E "s/versionCode[[:space:]]*=[[:space:]]*[0-9]+/versionCode = ${BUILD_CODE}/" app/build.gradle.kts
+          sed -i -E "s/versionName[[:space:]]*=[[:space:]]*\"[^\"]+\"/versionName = \"${BUILD_NAME}\"/" app/build.gradle.kts
+
+          echo "base_version=${BASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${BUILD_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          echo "Prepared release ${TAG} (versionCode=${BUILD_CODE}, versionName=${BUILD_NAME})"
+
+      - name: Prepare Gradle wrapper and keystore
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+
+          # Ensure debug.keystore is available for debug/unit builds
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          # Use signed release APK when all optional signing secrets are configured
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
+            echo "build_type=release" >> "$GITHUB_OUTPUT"
+            echo "gradle_task=assembleRelease" >> "$GITHUB_OUTPUT"
+            echo "apk_glob=app/build/outputs/apk/release/*.apk" >> "$GITHUB_OUTPUT"
+            echo "Signing mode: release"
+          else
+            echo "build_type=debug" >> "$GITHUB_OUTPUT"
+            echo "gradle_task=assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_glob=app/build/outputs/apk/debug/*.apk" >> "$GITHUB_OUTPUT"
+            echo "Signing mode: debug (set RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD secrets for signed release)"
+          fi
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Build APK
+        id: build
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew ":app:${{ steps.signing.outputs.gradle_task }}" --no-daemon
+
+          mkdir -p release-out
+          SOURCE_APK="$(ls ${{ steps.signing.outputs.apk_glob }} | head -n1)"
+          OUT_APK="release-out/Ramadan-2027-${{ steps.version.outputs.tag }}-${{ steps.signing.outputs.build_type }}.apk"
+          cp "$SOURCE_APK" "$OUT_APK"
+
+          echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$OUT_APK")" >> "$GITHUB_OUTPUT"
+          ls -lh "$OUT_APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ramadan-2027-${{ steps.version.outputs.tag }}
+          path: ${{ steps.build.outputs.apk_path }}
+          retention-days: 30
+
+      - name: Publish latest GitHub Release with unique tag
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Ramadan 2027 ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            Automated Android build for **Ramadan 2027** (Bangladesh · Islamic Foundation 1448 AH).
+
+            - **Version:** `${{ steps.version.outputs.version_name }}` (`versionCode ${{ steps.version.outputs.version_code }}`)
+            - **Build Type:** `${{ steps.signing.outputs.build_type }}`
+            - **APK:** `${{ steps.build.outputs.apk_name }}`
+            ${{ github.event.inputs.release_notes }}
+          files: ${{ steps.build.outputs.apk_path }}
+
+      - name: Clean up temporary release keystore
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/my-upload-key.jks"
