@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.ramadanbd.nkhxqt"
     minSdk = 24
     targetSdk = 37
-    versionCode = 8
-    versionName = "1.4.2"
+    versionCode = 12
+    versionName = "1.5.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

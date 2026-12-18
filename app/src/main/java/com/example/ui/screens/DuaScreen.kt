@@ -26,25 +26,33 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -55,13 +63,16 @@ import androidx.compose.ui.unit.dp
 import com.example.core.data.DisplayLanguage
 import com.example.core.data.DuaItem
 import com.example.core.data.DuaRegistry
+import com.example.core.data.RamadanTimeFormatter
 import com.example.ui.RamadanUiState
 import com.example.ui.components.MinimalCard
 import com.example.ui.components.PillBadge
-import com.example.ui.components.SectionHeader
 import com.example.ui.components.bilingualLabel
 import com.example.ui.style.AppStyles
 import com.example.ui.style.AppStyles.tabular
+import kotlinx.coroutines.launch
+
+private enum class DuaScreenMode { TASBIH, DUAS }
 
 @Composable
 fun DuaScreen(
@@ -73,32 +84,44 @@ fun DuaScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
     val lang = uiState.prefs.language
+    val useBnDigits = lang == DisplayLanguage.BENGALI
+    val tabs = DuaScreenMode.entries
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+
     val activePhrase = remember(uiState.prefs.tasbihPhraseId) {
         DuaRegistry.tasbihPhrases.firstOrNull { it.id == uiState.prefs.tasbihPhraseId }
             ?: DuaRegistry.tasbihPhrases.first()
     }
     val count = uiState.prefs.tasbihCount
-    val progressScale by animateFloatAsState(
-        targetValue = if (count > 0 && count % activePhrase.defaultTarget == 0) 1.06f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+    val target = activePhrase.defaultTarget.coerceAtLeast(1)
+    val cycleProgress by animateFloatAsState(
+        targetValue = if (count > 0 && count % target == 0) 1f
+        else (count % target).toFloat() / target.toFloat(),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 360f),
+        label = "tasbih_ring_progress"
+    )
+    val roundsCompleted = count / target
+    val pulseScale by animateFloatAsState(
+        targetValue = if (count > 0 && count % target == 0) 1.05f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
         label = "tasbih_pulse"
     )
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .widthIn(max = AppStyles.MaxContentWidth)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = AppStyles.ScreenHorizontalPadding,
-                end = AppStyles.ScreenHorizontalPadding,
-                top = 12.dp,
-                bottom = 28.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(AppStyles.SpaceLg)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = AppStyles.ScreenHorizontalPadding, end = AppStyles.ScreenHorizontalPadding, top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Column {
                     Text(
                         text = bilingualLabel(lang, "Du'as & Dhikr", "দোয়া ও জিকির"),
@@ -106,145 +129,258 @@ fun DuaScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Authentic Sehri, Iftar, Ashra & Laylatul Qadr supplications",
+                        text = bilingualLabel(
+                            lang,
+                            "Swipe left or right between Tasbih & Du'as",
+                            "ডানে-বামে সোয়াইপ করে তসবিহ ও দোয়া বদলান"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
 
-            // Minimal Interactive Tasbih Counter Card
-            item {
-                MinimalCard(containerColor = MaterialTheme.colorScheme.surface) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(AppStyles.CardPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            PillBadge(text = "DIGITAL TASBIH")
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onResetTasbih()
-                                },
-                                modifier = Modifier.testTag("tasbih_reset_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = "Reset Tasbih counter",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    tabs.forEachIndexed { idx, tab ->
+                        val label = when (tab) {
+                            DuaScreenMode.TASBIH -> bilingualLabel(lang, "Tasbih", "তসবিহ")
+                            DuaScreenMode.DUAS -> bilingualLabel(lang, "Du'as", "দোয়া")
                         }
-
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(DuaRegistry.tasbihPhrases, key = { it.id }) { phrase ->
-                                FilterChip(
-                                    selected = phrase.id == activePhrase.id,
-                                    onClick = { onSelectTasbihPhrase(phrase.id) },
-                                    label = {
-                                        Text(
-                                            if (lang == DisplayLanguage.BENGALI) phrase.labelBn
-                                            else phrase.labelEn
-                                        )
-                                    },
-                                    modifier = Modifier.heightIn(min = AppStyles.MinTouchTarget),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = activePhrase.arabic,
-                            style = AppStyles.arabicDuaStyle(28f),
-                            textAlign = TextAlign.Center
-                        )
-
-                        // Circular tap area
-                        Surface(
-                            modifier = Modifier
-                                .size(116.dp)
-                                .scale(progressScale)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onIncrementTasbih(activePhrase.id)
+                        SegmentedButton(
+                            selected = pagerState.currentPage == idx,
+                            onClick = {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(idx)
                                 }
-                                .testTag("tasbih_tap_button"),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(idx, tabs.size),
+                            colors = AppStyles.segmentedButtonColors(),
+                            modifier = Modifier
+                                .heightIn(min = AppStyles.MinTouchTarget)
+                                .testTag("dua_tab_${tab.name.lowercase()}")
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = count.toString(),
-                                    style = MaterialTheme.typography.displaySmall.tabular(),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = "of ${activePhrase.defaultTarget}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                            Text(label, maxLines = 1)
                         }
-
-                        Text(
-                            text = "Tap the circle to count",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
-            item {
-                SectionHeader(
-                    title = bilingualLabel(lang, "Essential Du'as", "প্রয়োজনীয় দোয়া"),
-                    subtitle = "Tap copy or share on any supplication"
-                )
-            }
+            // Smooth swipeable HorizontalPager synced with the segmented toggle above
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                beyondViewportPageCount = 1
+            ) { page ->
+                when (tabs[page]) {
+                    DuaScreenMode.TASBIH -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = AppStyles.ScreenHorizontalPadding,
+                                    end = AppStyles.ScreenHorizontalPadding,
+                                    bottom = 24.dp
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // Top display zone
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(vertical = 2.dp)
+                                ) {
+                                    items(DuaRegistry.tasbihPhrases, key = { it.id }) { phrase ->
+                                        val isSelected = phrase.id == activePhrase.id
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = { onSelectTasbihPhrase(phrase.id) },
+                                            label = {
+                                                Text(
+                                                    if (lang == DisplayLanguage.BENGALI) phrase.labelBn
+                                                    else phrase.labelEn
+                                                )
+                                            },
+                                            modifier = Modifier.heightIn(min = AppStyles.MinTouchTarget),
+                                            colors = AppStyles.filterChipColors(),
+                                            border = AppStyles.filterChipBorder(isSelected)
+                                        )
+                                    }
+                                }
 
-            items(DuaRegistry.allDuas, key = { it.id }) { dua ->
-                DuaCard(
-                    dua = dua,
-                    language = lang,
-                    onCopy = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText(
-                            dua.titleEn,
-                            "${dua.arabic}\n${dua.transliteration}\n${dua.translationEn}\n${dua.translationBn}"
-                        )
-                        clipboard.setPrimaryClip(clip)
-                        Toast.makeText(
-                            context,
-                            if (lang == DisplayLanguage.BENGALI) "দোয়া কপি হয়েছে" else "Du'a copied",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    onShare = {
-                        val text = "${dua.titleEn} (${dua.titleBn})\n\n${dua.arabic}\n\n${dua.transliteration}\n\n${dua.translationEn}\n${dua.translationBn}\n— ${dua.reference}"
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, text)
+                                MinimalCard(containerColor = MaterialTheme.colorScheme.surface) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            PillBadge(
+                                                text = if (useBnDigits) {
+                                                    "চক্র ${RamadanTimeFormatter.toBengaliDigits(roundsCompleted.toString())}"
+                                                } else {
+                                                    "Round $roundsCompleted"
+                                                }
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onResetTasbih()
+                                                },
+                                                modifier = Modifier.testTag("tasbih_reset_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Refresh,
+                                                    contentDescription = "Reset Tasbih counter",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = activePhrase.arabic,
+                                            style = AppStyles.arabicDuaStyle(28f),
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = if (lang == DisplayLanguage.BENGALI) activePhrase.labelBn
+                                            else activePhrase.labelEn,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Lower-center compact circular button with progress ring (prevents accidental edge touches)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(144.dp)
+                                        .scale(pulseScale),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        progress = { cycleProgress },
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        strokeWidth = 5.dp,
+                                        strokeCap = StrokeCap.Round
+                                    )
+                                    Surface(
+                                        modifier = Modifier
+                                            .size(124.dp)
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onIncrementTasbih(activePhrase.id)
+                                            }
+                                            .testTag("tasbih_tap_button"),
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                        )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxSize(),
+                                            verticalArrangement = Arrangement.Center,
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            val countText = if (useBnDigits) {
+                                                RamadanTimeFormatter.toBengaliDigits(count.toString())
+                                            } else {
+                                                count.toString()
+                                            }
+                                            val targetText = if (useBnDigits) {
+                                                "/ ${RamadanTimeFormatter.toBengaliDigits(target.toString())}"
+                                            } else {
+                                                "of $target"
+                                            }
+                                            Text(
+                                                text = countText,
+                                                style = MaterialTheme.typography.displaySmall.tabular(),
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                            Text(
+                                                text = targetText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = bilingualLabel(
+                                        lang,
+                                        "Tap the circle to count",
+                                        "গণনা করতে বৃত্তে ট্যাপ করুন"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        context.startActivity(Intent.createChooser(intent, "Share Du'a"))
                     }
-                )
+
+                    DuaScreenMode.DUAS -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = AppStyles.ScreenHorizontalPadding,
+                                end = AppStyles.ScreenHorizontalPadding,
+                                top = 2.dp,
+                                bottom = 20.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(AppStyles.SpaceLg)
+                        ) {
+                            items(DuaRegistry.allDuas, key = { it.id }) { dua ->
+                                DuaCard(
+                                    dua = dua,
+                                    language = lang,
+                                    onCopy = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        val clip = ClipData.newPlainText(
+                                            dua.titleEn,
+                                            "${dua.arabic}\n${dua.transliteration}\n${dua.translationEn}\n${dua.translationBn}"
+                                        )
+                                        clipboard.setPrimaryClip(clip)
+                                        Toast.makeText(
+                                            context,
+                                            if (lang == DisplayLanguage.BENGALI) "দোয়া কপি হয়েছে" else "Du'a copied",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    onShare = {
+                                        val text = "${dua.titleEn} (${dua.titleBn})\n\n${dua.arabic}\n\n${dua.transliteration}\n\n${dua.translationEn}\n${dua.translationBn}\n— ${dua.reference}"
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, text)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Share Du'a"))
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +111,11 @@ internal fun ReminderToggleRow(
                     checkedTrackColor = MaterialTheme.colorScheme.primary,
                     checkedBorderColor = MaterialTheme.colorScheme.primary,
                     checkedIconColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedThumbColor = if (AppStyles.isDarkSurface()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     uncheckedBorderColor = MaterialTheme.colorScheme.outline
                 ),
@@ -128,6 +133,7 @@ internal fun ReminderToggleRow(
                         selected = selectedLeadMinutes == mins,
                         onClick = { onLeadMinutesSelect(mins) },
                         shape = SegmentedButtonDefaults.itemShape(idx, leadMinuteOptions.size),
+                        colors = AppStyles.segmentedButtonColors(),
                         modifier = Modifier.heightIn(min = AppStyles.MinTouchTarget)
                     ) {
                         Text("${mins}m before", maxLines = 1)
@@ -159,6 +165,7 @@ internal fun <T> SegmentedSettingGroup(
                     selected = selected == value,
                     onClick = { onSelect(value) },
                     shape = SegmentedButtonDefaults.itemShape(index = idx, count = options.size),
+                    colors = AppStyles.segmentedButtonColors(),
                     modifier = if (optionTestTag != null) {
                         baseModifier.testTag(optionTestTag(value))
                     } else {
@@ -220,6 +227,7 @@ internal fun ReminderAlertFooter(
         ) {
             OutlinedButton(
                 onClick = onSendTestAlert,
+                border = BorderStroke(AppStyles.HairlineBorder, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = AppStyles.MinTouchTarget)

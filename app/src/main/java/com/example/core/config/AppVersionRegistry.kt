@@ -14,6 +14,7 @@ object AppVersionRegistry {
     const val VERSION_NAME: String = BuildConfig.VERSION_NAME
     const val VERSION_CODE: Int = BuildConfig.VERSION_CODE
     const val RELEASE_CHANNEL = "Stable"
+    const val DEVELOPER_NAME = "mirazKBR"
     const val BUILD_YEAR = 2027
     const val HIJRI_YEAR = 1448
 

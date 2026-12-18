@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -33,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,9 +68,22 @@ fun CalendarScreen(
     val useBnDigits = lang == DisplayLanguage.BENGALI
     val days = uiState.filteredSchedule
     val activeDayNumber = uiState.hero?.activeDay?.ramadanNumber
+    val isCurrentlyRamadan = uiState.hero?.isCurrentlyRamadan == true
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(isCurrentlyRamadan, activeDayNumber, uiState.selectedAshraFilter) {
+        if (isCurrentlyRamadan && activeDayNumber != null) {
+            val dayIndex = days.indexOfFirst { it.ramadanNumber == activeDayNumber }
+            if (dayIndex >= 0) {
+                // +3 offsets: header, filter chips, table header
+                listState.animateScrollToItem((dayIndex + 2).coerceAtLeast(0))
+            }
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = AppStyles.MaxContentWidth)
                 .fillMaxSize(),
@@ -76,7 +91,7 @@ fun CalendarScreen(
                 start = AppStyles.ScreenHorizontalPadding,
                 end = AppStyles.ScreenHorizontalPadding,
                 top = 12.dp,
-                bottom = 28.dp
+                bottom = 24.dp
             )
         ) {
             item {
@@ -114,24 +129,24 @@ fun CalendarScreen(
                     modifier = Modifier.padding(bottom = 12.dp)
                 ) {
                     item {
+                        val isAllSelected = uiState.selectedAshraFilter == null
                         FilterChip(
-                            selected = uiState.selectedAshraFilter == null,
+                            selected = isAllSelected,
                             onClick = { onAshraFilterChange(null) },
                             label = { Text("All · 30") },
                             modifier = Modifier
                                 .heightIn(min = AppStyles.MinTouchTarget)
                                 .testTag("filter_ashra_all"),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            colors = AppStyles.filterChipColors(),
+                            border = AppStyles.filterChipBorder(isAllSelected)
                         )
                     }
                     items(AshraPhase.entries) { phase ->
+                        val isSelected = uiState.selectedAshraFilter == phase
                         FilterChip(
-                            selected = uiState.selectedAshraFilter == phase,
+                            selected = isSelected,
                             onClick = {
-                                onAshraFilterChange(if (uiState.selectedAshraFilter == phase) null else phase)
+                                onAshraFilterChange(if (isSelected) null else phase)
                             },
                             label = {
                                 Text(
@@ -142,10 +157,8 @@ fun CalendarScreen(
                             modifier = Modifier
                                 .heightIn(min = AppStyles.MinTouchTarget)
                                 .testTag("filter_ashra_${phase.index}"),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            colors = AppStyles.filterChipColors(),
+                            border = AppStyles.filterChipBorder(isSelected)
                         )
                     }
                 }
@@ -155,7 +168,7 @@ fun CalendarScreen(
             item(key = "table_header") {
                 Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(AppStyles.HairlineBorder, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
@@ -310,7 +323,7 @@ private fun CalendarDayRow(
     onToggleCompleted: () -> Unit
 ) {
     val rowBg = if (isActive) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
     } else {
         MaterialTheme.colorScheme.surface
     }
@@ -391,6 +404,20 @@ private fun CalendarDayRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (isActive) {
+                        Box(
+                            modifier = Modifier
+                                .clip(AppStyles.RadiusPill)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = if (language == DisplayLanguage.BENGALI) "আজ" else "TODAY",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
                     if (day.isJummah) {
                         Box(
                             modifier = Modifier

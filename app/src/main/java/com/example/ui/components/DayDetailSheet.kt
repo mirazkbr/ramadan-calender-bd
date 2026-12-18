@@ -62,7 +62,12 @@ fun DayDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.background,
-        shape = AppStyles.RadiusHero
+        shape = AppStyles.RadiusHero,
+        dragHandle = {
+            androidx.compose.material3.BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
     ) {
         Column(
             modifier = Modifier

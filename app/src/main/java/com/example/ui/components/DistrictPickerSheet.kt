@@ -97,7 +97,12 @@ fun DistrictPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.background,
-        shape = AppStyles.RadiusHero
+        shape = AppStyles.RadiusHero,
+        dragHandle = {
+            androidx.compose.material3.BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
     ) {
         Column(
             modifier = Modifier
@@ -183,7 +188,7 @@ fun DistrictPickerSheet(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -197,23 +202,23 @@ fun DistrictPickerSheet(
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 item(key = "all_divisions") {
+                    val isAllSelected = localDivision == null && localQuery.isBlank()
                     FilterChip(
-                        selected = localDivision == null && localQuery.isBlank(),
+                        selected = isAllSelected,
                         onClick = {
                             localDivision = null
                             localQuery = ""
                         },
                         label = { Text(if (useBn) "সব (৬৪)" else "All (64)") },
                         modifier = Modifier.heightIn(min = AppStyles.MinTouchTarget),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
+                        colors = AppStyles.filterChipColors(),
+                        border = AppStyles.filterChipBorder(isAllSelected)
                     )
                 }
                 items(BdDivision.entries, key = { it.name }) { division ->
+                    val isSelected = localDivision == division && localQuery.isBlank()
                     FilterChip(
-                        selected = localDivision == division && localQuery.isBlank(),
+                        selected = isSelected,
                         onClick = {
                             localQuery = ""
                             localDivision = if (localDivision == division) null else division
@@ -222,10 +227,8 @@ fun DistrictPickerSheet(
                             Text(if (useBn) division.nameBn else division.nameEn)
                         },
                         modifier = Modifier.heightIn(min = AppStyles.MinTouchTarget),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
+                        colors = AppStyles.filterChipColors(),
+                        border = AppStyles.filterChipBorder(isSelected)
                     )
                 }
             }
