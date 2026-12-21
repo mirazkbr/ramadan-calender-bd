@@ -37,7 +37,8 @@ data class UserPreferences(
     val completedFastDays: Set<Int> = emptySet(),
     val tasbihCount: Int = 0,
     val tasbihPhraseId: String = "subhanallah",
-    val hasRequestedNotificationPermission: Boolean = false
+    val hasRequestedNotificationPermission: Boolean = false,
+    val cachedWeatherRaw: String? = null
 )
 
 private val Context.ramadanDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -65,6 +66,7 @@ class UserPreferencesStore(private val context: Context) {
         val TASBIH_COUNT = intPreferencesKey("tasbih_count")
         val TASBIH_PHRASE = stringPreferencesKey("tasbih_phrase_id")
         val HAS_REQUESTED_NOTIF_PERM = booleanPreferencesKey("has_requested_notif_permission")
+        val CACHED_WEATHER = stringPreferencesKey("cached_weather_snapshot")
     }
 
     val preferences: Flow<UserPreferences> = context.ramadanDataStore.data.map { prefs ->
@@ -94,7 +96,8 @@ class UserPreferencesStore(private val context: Context) {
                 ?: emptySet(),
             tasbihCount = prefs[Keys.TASBIH_COUNT] ?: 0,
             tasbihPhraseId = prefs[Keys.TASBIH_PHRASE] ?: "subhanallah",
-            hasRequestedNotificationPermission = prefs[Keys.HAS_REQUESTED_NOTIF_PERM] ?: false
+            hasRequestedNotificationPermission = prefs[Keys.HAS_REQUESTED_NOTIF_PERM] ?: false,
+            cachedWeatherRaw = prefs[Keys.CACHED_WEATHER]
         )
     }
 
@@ -159,6 +162,12 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun markNotificationPermissionRequested() {
         context.ramadanDataStore.edit {
             it[Keys.HAS_REQUESTED_NOTIF_PERM] = true
+        }
+    }
+
+    suspend fun setCachedWeather(raw: String) {
+        context.ramadanDataStore.edit {
+            it[Keys.CACHED_WEATHER] = raw
         }
     }
 }

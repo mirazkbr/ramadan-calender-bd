@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.core.data.DisplayLanguage
 import com.example.core.data.RamadanDay
 import com.example.core.reminder.ReminderScheduler
 import com.example.ui.components.DayDetailContent
@@ -83,13 +84,18 @@ import com.example.ui.theme.Ramadan2027Theme
 enum class AppDestination(
     val route: String,
     val labelRes: Int,
+    val labelBn: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    TODAY("today", R.string.nav_today, Icons.Filled.WbTwilight, Icons.Outlined.WbTwilight),
-    CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    DUAS("duas", R.string.nav_duas, Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
-    SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+    TODAY("today", R.string.nav_today, "আজ", Icons.Filled.WbTwilight, Icons.Outlined.WbTwilight),
+    CALENDAR("calendar", R.string.nav_calendar, "ক্যালেন্ডার", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    DUAS("duas", R.string.nav_duas, "দোয়া", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
+    SETTINGS("settings", R.string.nav_settings, "সেটিংস", Icons.Filled.Settings, Icons.Outlined.Settings);
+
+    @Composable
+    fun localizedLabel(language: DisplayLanguage): String =
+        if (language == DisplayLanguage.BENGALI) labelBn else stringResource(labelRes)
 }
 
 @Composable
@@ -136,6 +142,7 @@ fun RamadanApp(
                     if (!useRail) {
                         CompactBottomBar(
                             currentTab = currentTab,
+                            language = uiState.prefs.language,
                             onSelectTab = { currentTab = it }
                         )
                     }
@@ -155,16 +162,17 @@ fun RamadanApp(
                         ) {
                             AppDestination.entries.forEach { dest ->
                                 val selected = dest == currentTab
+                                val navLabel = dest.localizedLabel(uiState.prefs.language)
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = { currentTab = dest },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes)
+                                            contentDescription = navLabel
                                         )
                                     },
-                                    label = { Text(stringResource(dest.labelRes)) },
+                                    label = { Text(navLabel, maxLines = 1) },
                                     colors = NavigationRailItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -189,7 +197,8 @@ fun RamadanApp(
                                     onOpenDistrictPicker = { showDistrictSheet = true },
                                     onOpenCalendarTab = { currentTab = AppDestination.CALENDAR },
                                     onOpenDuasTab = { currentTab = AppDestination.DUAS },
-                                    onToggleFastCompleted = viewModel::toggleFastCompleted
+                                    onToggleFastCompleted = viewModel::toggleFastCompleted,
+                                    onRefreshWeather = viewModel::refreshWeather
                                 )
 
                                 AppDestination.CALENDAR -> if (useSplitCalendarPane) {
@@ -267,6 +276,8 @@ fun RamadanApp(
                 DistrictPickerSheet(
                     selectedDistrict = uiState.selectedDistrict,
                     language = uiState.prefs.language,
+                    isLocating = uiState.isLocatingDistrict,
+                    onAutoDetectLocation = viewModel::detectDistrictFromLocation,
                     onSelectDistrict = { district ->
                         viewModel.selectDistrict(district.id)
                     },
@@ -295,6 +306,7 @@ fun RamadanApp(
 @Composable
 private fun CompactBottomBar(
     currentTab: AppDestination,
+    language: DisplayLanguage,
     onSelectTab: (AppDestination) -> Unit
 ) {
     Surface(
@@ -312,6 +324,7 @@ private fun CompactBottomBar(
             ) {
                 AppDestination.entries.forEach { dest ->
                     val selected = dest == currentTab
+                    val navLabel = dest.localizedLabel(language)
                     val interactionSource = remember { MutableInteractionSource() }
                     Column(
                         modifier = Modifier
@@ -338,7 +351,7 @@ private fun CompactBottomBar(
                         ) {
                             Icon(
                                 imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                contentDescription = stringResource(dest.labelRes),
+                                contentDescription = navLabel,
                                 tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(21.dp)
@@ -346,7 +359,7 @@ private fun CompactBottomBar(
                         }
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = stringResource(dest.labelRes),
+                            text = navLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,

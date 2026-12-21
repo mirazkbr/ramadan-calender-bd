@@ -9,6 +9,7 @@ import com.example.core.data.DisplayLanguage
 import com.example.core.data.DistrictRegistry
 import com.example.core.data.RamadanCalendarRegistry
 import com.example.core.data.RamadanDay
+import com.example.core.location.DistrictLocationHelper
 import com.example.core.preferences.AppThemeMode
 import com.example.core.preferences.UserPreferences
 import com.example.core.preferences.UserPreferencesStore
@@ -17,12 +18,16 @@ import com.example.core.solar.AsrMethod
 import com.example.core.solar.CalculationStandard
 import com.example.core.solar.CountdownEngine
 import com.example.core.solar.HeroSnapshot
+import com.example.core.weather.OpenMeteoWeatherClient
+import com.example.core.weather.WeatherSnapshot
+import com.example.core.weather.WeatherUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -48,7 +53,9 @@ data class RamadanUiState(
     val hero: HeroSnapshot? = null,
     val selectedAshraFilter: AshraPhase? = null,
     val nowMillis: Long = System.currentTimeMillis(),
-    val prefsLoaded: Boolean = false
+    val prefsLoaded: Boolean = false,
+    val weatherState: WeatherUiState = WeatherUiState.Idle,
+    val isLocatingDistrict: Boolean = false
 ) {
     val completedCount: Int
         get() = prefs.completedFastDays.size
@@ -59,6 +66,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefsStore = UserPreferencesStore(application)
     private val ashraFilterFlow = MutableStateFlow<AshraPhase?>(null)
     private val tickerFlow = MutableStateFlow(System.currentTimeMillis())
+    private val weatherStateFlow = MutableStateFlow<WeatherUiState>(WeatherUiState.Idle)
+    private val locatingFlow = MutableStateFlow(false)
 
     /**
      * Recomputes the 30-day schedule ONLY when calculation inputs actually change —
@@ -91,8 +100,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefsStore.preferences,
         cachedScheduleFlow,
         ashraFilterFlow,
-        tickerFlow
-    ) { prefs, cached, ashraFilter, nowMs ->
+        tickerFlow,
+        combine(weatherStateFlow, locatingFlow) { w, loc -> w to loc }
+    ) { prefs, cached, ashraFilter, nowMs, weatherAndLoc ->
         val filtered = if (ashraFilter == null) cached.schedule
         else cached.schedule.filter { it.ashra == ashraFilter }
 
@@ -113,7 +123,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             hero = hero,
             selectedAshraFilter = ashraFilter,
             nowMillis = nowMs,
-            prefsLoaded = true
+            prefsLoaded = true,
+            weatherState = weatherAndLoc.first,
+            isLocatingDistrict = weatherAndLoc.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -141,6 +153,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 tickerFlow.value = System.currentTimeMillis()
             }
         }
+        viewModelScope.launch {
+            prefsStore.preferences
+                .map { it.selectedDistrictId }
+                .distinctUntilChanged()
+                .collect { districtId ->
+                    loadWeatherForDistrict(DistrictRegistry.findById(districtId), force = false)
+                }
+        }
     }
 
     fun selectDistrict(districtId: String) {
@@ -149,6 +169,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val updated = uiState.value.prefs.copy(selectedDistrictId = districtId)
             ReminderScheduler.syncReminders(getApplication(), updated)
         }
+    }
+
+    fun refreshWeather() {
+        val district = uiState.value.selectedDistrict
+        viewModelScope.launch {
+            loadWeatherForDistrict(district, force = true)
+        }
+    }
+
+    fun detectDistrictFromLocation(onResult: (Result<BdDistrict>) -> Unit) {
+        if (locatingFlow.value) return
+        locatingFlow.value = true
+        viewModelScope.launch {
+            try {
+                val result = DistrictLocationHelper.detectNearestDistrict(getApplication())
+                result.onSuccess { district ->
+                    selectDistrict(district.id)
+                }
+                onResult(result)
+            } finally {
+                locatingFlow.value = false
+            }
+        }
+    }
+
+    private suspend fun loadWeatherForDistrict(district: BdDistrict, force: Boolean) {
+        val currentPrefs = prefsStore.preferences.first()
+        val cached = WeatherSnapshot.deserialize(currentPrefs.cachedWeatherRaw)
+            ?.takeIf { it.districtId == district.id }
+        val now = System.currentTimeMillis()
+        val cacheFresh = cached != null && (now - cached.fetchedAtEpochMs) < OpenMeteoWeatherClient.CACHE_MAX_AGE_MS
+
+        if (!force && cacheFresh) {
+            weatherStateFlow.value = WeatherUiState.Success(cached, isStale = false)
+            return
+        }
+
+        if (!OpenMeteoWeatherClient.isNetworkAvailable(getApplication())) {
+            weatherStateFlow.value = if (cached != null) {
+                WeatherUiState.Success(cached, isStale = true)
+            } else {
+                WeatherUiState.Offline(null)
+            }
+            return
+        }
+
+        weatherStateFlow.value = WeatherUiState.Loading(cached)
+        OpenMeteoWeatherClient.fetchForDistrict(district)
+            .onSuccess { fresh ->
+                prefsStore.setCachedWeather(fresh.serialize())
+                weatherStateFlow.value = WeatherUiState.Success(fresh, isStale = false)
+            }
+            .onFailure {
+                weatherStateFlow.value = if (cached != null) {
+                    WeatherUiState.Success(cached, isStale = true)
+                } else {
+                    WeatherUiState.Offline(null)
+                }
+            }
     }
 
     fun setAshraFilter(phase: AshraPhase?) {

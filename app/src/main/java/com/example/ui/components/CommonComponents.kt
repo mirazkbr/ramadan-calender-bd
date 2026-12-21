@@ -79,9 +79,8 @@ fun DistrictSelectorChip(
     modifier: Modifier = Modifier
 ) {
     val label = when (language) {
-        DisplayLanguage.ENGLISH -> district.nameEn
+        DisplayLanguage.ENGLISH, DisplayLanguage.BILINGUAL -> district.nameEn
         DisplayLanguage.BENGALI -> district.nameBn
-        DisplayLanguage.BILINGUAL -> "${district.nameEn} · ${district.nameBn}"
     }
     Surface(
         onClick = onClick,
@@ -333,10 +332,14 @@ fun PrayerRow(
     }
 }
 
+/**
+ * Returns a single concise label for UI chrome (headers, buttons, chips, tabs, metrics)
+ * so BILINGUAL mode never concatenates long "EN · বাংলা" strings that break layouts.
+ * Content items (PrayerRow, DuaCard, DistrictRow) show EN + BN stacked cleanly instead.
+ */
 fun bilingualLabel(language: DisplayLanguage, en: String, bn: String): String = when (language) {
-    DisplayLanguage.ENGLISH -> en
+    DisplayLanguage.ENGLISH, DisplayLanguage.BILINGUAL -> en
     DisplayLanguage.BENGALI -> bn
-    DisplayLanguage.BILINGUAL -> "$en · $bn"
 }
 
 @Composable

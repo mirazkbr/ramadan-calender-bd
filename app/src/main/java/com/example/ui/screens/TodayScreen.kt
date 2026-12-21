@@ -55,6 +55,7 @@ import com.example.ui.components.PrayerScheduleCard
 import com.example.ui.components.ScreenHeaderBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SehriIftarTilePair
+import com.example.ui.components.WeatherSummaryCard
 import com.example.ui.components.bilingualLabel
 import com.example.ui.style.AppStyles
 import com.example.ui.style.AppStyles.tabular
@@ -72,6 +73,7 @@ fun TodayScreen(
     onOpenCalendarTab: () -> Unit,
     onOpenDuasTab: () -> Unit,
     onToggleFastCompleted: (Int) -> Unit,
+    onRefreshWeather: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val hero = uiState.hero ?: return
@@ -264,6 +266,16 @@ fun TodayScreen(
                         (hero.mode == HeroCountdownMode.PRE_RAMADAN && hero.isSehriNext),
                     highlightIftar = hero.mode == HeroCountdownMode.UNTIL_IFTAR ||
                         (hero.mode == HeroCountdownMode.PRE_RAMADAN && !hero.isSehriNext)
+                )
+            }
+
+            // Compact winter-friendly live Weather card (free Open-Meteo, offline-cached)
+            item {
+                WeatherSummaryCard(
+                    weatherState = uiState.weatherState,
+                    district = district,
+                    language = lang,
+                    onRefresh = onRefreshWeather
                 )
             }
 

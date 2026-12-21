@@ -2,7 +2,7 @@
 
 An offline-first, minimal Android calendar for **Ramadan 2027 (1448 AH)** in Bangladesh, aligned with **Islamic Foundation Bangladesh** schedules across all **64 districts** (Noakhali default).
 
-- **Latest Version:** `1.6.0` (`versionCode 14`)
+- **Latest Version:** `1.7.1` (`versionCode 16`)
 - **Developer:** **mirazKBR**
 - **Region & Timezone:** Bangladesh (`BST · UTC+6`)
 - **Data Reference:** [Islamic Foundation Bangladesh](https://islamicfoundation.gov.bd) (`1448 AH / 2027`, expected start Tue, 9 Feb 2027 — subject to moon sighting)
@@ -13,11 +13,12 @@ An offline-first, minimal Android calendar for **Ramadan 2027 (1448 AH)** in Ban
 ## Key Features
 
 - **Single Active Live Countdown** — Counts down to **Iftar** from Fajr/Sehri end until Maghrib, and to **Sehri end** from Maghrib until Fajr. Automatically transitions across pre-Ramadan, Taraweeh night, Day 1–30, and Eid Mubarak.
-- **All 64 Districts (Offline)** — Fast pre-indexed search with 180ms debounce supporting English names, classic spellings (`Chittagong`, `Comilla`, `Barisal`, `Bogra`, etc.), and Bengali Unicode normalization.
+- **All 64 Districts (GPS + Manual Search)** — Auto-detect your nearest district using least-privilege device location (`ACCESS_COARSE_LOCATION`), or search manually with 180ms debounce supporting English names, classic spellings (`Chittagong`, `Comilla`, `Barisal`, `Bogra`, etc.), and Bengali Unicode normalization.
+- **Free Winter Weather (Offline-Cached)** — Shows essential temperature, feels-like, daily low/high, humidity, fog/condition icon, and rain chance (when relevant) using **Open-Meteo** (100% free, zero API key, cached locally in DataStore for offline use).
 - **Status Bar & Lock Screen Alerts** — High-priority Sehri & Iftar reminders (`VISIBILITY_PUBLIC`) with a crisp monochrome crescent icon, sound, vibration, configurable lead times (`10/20/30m` Sehri, `5/10/15m` Iftar), first-launch permission prompt (Android 13+), in-app **Test Alert**, and automatic rescheduling after reboot, app updates, or time changes.
 - **Authentic Islamic Foundation Standards** — Supports IFB 1448 AH precautions (`+3m` Fajr Azan, `+2m` Iftar) or exact astronomical times, Hanafi/Shafi Asr calculation, moon-sighting date shift (`±1 day`), and manual minute offset (`±10 min`).
-- **Full 30-Day Calendar & Fasting Tracker** — Recycled smooth scrolling list grouped by Ashra (Rahmat, Maghfirat, Najat), detail bottom sheet, Laylatul Qadr/Eid highlights, and fast completion tracking.
-- **Du'as & Tasbih** — Authentic Sehri, Iftar, Ashra, and Laylatul Qadr supplications with Arabic typography (`Amiri`), copy confirmation, and built-in Tasbih counter.
+- **Full 30-Day Calendar & Fasting Tracker** — Recycled smooth scrolling list grouped by Ashra (Rahmat, Maghfirat, Najat), detail bottom sheet (or two-pane view on tablets), Laylatul Qadr/Eid highlights, and fast completion tracking.
+- **Du'as & Tasbih** — Authentic Sehri, Iftar, Ashra, and Laylatul Qadr supplications with Arabic typography (`Amiri`), copy confirmation, and swipeable compact Tasbih counter.
 - **Bilingual & Adaptive UI** — Supports English, বাংলা, and EN·বাংলা with custom Light/Dark emerald Material 3 themes and phone/tablet layouts.
 
 ---

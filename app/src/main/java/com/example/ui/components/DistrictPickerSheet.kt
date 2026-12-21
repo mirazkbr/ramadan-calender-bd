@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,15 +33,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -50,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +68,7 @@ import com.example.core.data.BdDivision
 import com.example.core.data.DisplayLanguage
 import com.example.core.data.DistrictRegistry
 import com.example.core.data.RamadanTimeFormatter
+import com.example.core.location.DistrictLocationHelper
 import com.example.ui.style.AppStyles
 import kotlinx.coroutines.delay
 
@@ -68,11 +77,54 @@ import kotlinx.coroutines.delay
 fun DistrictPickerSheet(
     selectedDistrict: BdDistrict,
     language: DisplayLanguage,
+    isLocating: Boolean,
+    onAutoDetectLocation: ((Result<BdDistrict>) -> Unit) -> Unit,
     onSelectDistrict: (BdDistrict) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
+    val useBn = language == DisplayLanguage.BENGALI
+
+    val triggerAutoLocate: () -> Unit = {
+        focusManager.clearFocus()
+        onAutoDetectLocation { result ->
+            result
+                .onSuccess { detected ->
+                    val msg = if (useBn) {
+                        "লোকেশন পাওয়া গেছে: ${detected.nameBn}"
+                    } else {
+                        "Detected: ${detected.nameEn} (${detected.nameBn})"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                }
+                .onFailure {
+                    val msg = if (useBn) {
+                        "লোকেশন পাওয়া যায়নি। GPS চালু করুন অথবা তালিকা থেকে খুঁজুন।"
+                    } else {
+                        "Could not detect location. Turn on location or search manually."
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            triggerAutoLocate()
+        } else {
+            val msg = if (useBn) {
+                "লোকেশন পারমিশন দেওয়া হয়নি — ম্যানুয়ালি জেলা নির্বাচন করুন।"
+            } else {
+                "Location permission denied — please select a district manually."
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Instant input state + 180ms debounced filter query (instant reset when cleared)
     var localQuery by remember { mutableStateOf("") }
@@ -91,7 +143,6 @@ fun DistrictPickerSheet(
     val results = remember(debouncedQuery, localDivision) {
         DistrictRegistry.search(debouncedQuery, localDivision)
     }
-    val useBn = language == DisplayLanguage.BENGALI
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -144,7 +195,52 @@ fun DistrictPickerSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = {
+                    if (DistrictLocationHelper.hasLocationPermission(context)) {
+                        triggerAutoLocate()
+                    } else {
+                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                },
+                enabled = !isLocating,
+                shape = AppStyles.RadiusMd,
+                border = BorderStroke(AppStyles.HairlineBorder, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = AppStyles.MinTouchTarget)
+                    .testTag("auto_detect_location_button")
+            ) {
+                if (isLocating) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.MyLocation,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isLocating) {
+                        bilingualLabel(language, "Detecting your district...", "আপনার জেলা খোঁজা হচ্ছে...")
+                    } else {
+                        bilingualLabel(language, "Use my location (GPS)", "জিপিএস দিয়ে আমার এলাকা নিন")
+                    },
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = localQuery,
